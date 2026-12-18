@@ -310,7 +310,40 @@
     return null;
   }
 
+  /*
+   * An icon of the owner's own is an address, which can stop working (a site
+   * that moves or drops the picture). Its <img> carries data-fallback, the
+   * markup the page draws without it: if the picture does not load, that
+   * takes its place, and the address is remembered as broken until the page
+   * loads again, so the page draws the fallback straight away from then on.
+   */
+  var broken = {};
+  function attr(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  /* the owner's icon for an entry, or null when there is none or it did not load */
+  function ownIcon(icons, entry) {
+    var u = icons && icons[entry];
+    return u && !broken[u] ? u : null;
+  }
+  function iconBroken(url) { return !!(url && broken[url]); }
+  function iconFailed(url) { if (url) broken[url] = true; }
+  function ownIconImg(url, fallback, cls) {
+    return '<img' + (cls ? ' class="' + cls + '"' : '') + ' src="' + attr(url) + '" alt="" data-fallback="' + attr(fallback || '') + '">';
+  }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('error', function (e) {
+      var img = e.target;
+      if (!img || img.tagName !== 'IMG' || !img.hasAttribute('data-fallback') || !img.parentNode) return;
+      iconFailed(img.getAttribute('src'));
+      img.insertAdjacentHTML('beforebegin', img.getAttribute('data-fallback'));
+      img.parentNode.removeChild(img);
+    }, true);   /* an image's error does not bubble: caught on the way down */
+  }
+
   var DockData = {
+    ownIcon: ownIcon,
+    ownIconImg: ownIconImg,
+    iconBroken: iconBroken,
+    iconFailed: iconFailed,
     DEFAULTS: DEFAULTS,
     SECTIONS: SECTIONS,
     LOOKS: LOOKS,

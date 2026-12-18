@@ -267,11 +267,11 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;outlin
     var kind = entry.split(':')[0], id = entry.slice(kind.length + 1);
     if (kind === 'app') {
       var a = byId(cat.apps || [], id);
-      return a ? { entry: entry, kind: 'app', id: id, title: a.title, icon: cfg.icons[entry] || iconUrl(a) } : null;
+      return a ? { entry: entry, kind: 'app', id: id, title: a.title, own: D.ownIcon(cfg.icons, entry), icon: iconUrl(a) } : null;
     }
     if (kind === 'dev') {
       var d = byId(cat.inputs || [], id);
-      return d ? { entry: entry, kind: 'input', id: id, title: d.title, icon: cfg.icons[entry], svg: ICONS.hdmi, unused: d.unused === true } : null;
+      return d ? { entry: entry, kind: 'input', id: id, title: d.title, own: D.ownIcon(cfg.icons, entry), icon: null, svg: ICONS.hdmi, unused: d.unused === true } : null;
     }
     var names = { settings: 'Settings', allapps: 'All apps' };
     return names[id] ? { entry: entry, kind: 'dock', id: id, title: names[id], svg: ICONS[id] } : null;
@@ -294,24 +294,28 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;outlin
 
     $('dock').innerHTML = dock.map(function (t, i) {
       var inner = t.icon ? '<img src="' + esc(t.icon) + '" alt="">' : t.svg ? '<span class="svg">' + t.svg + '</span>' : '<span class="txt">' + esc(t.title) + '</span>';
+      if (t.own) inner = D.ownIconImg(t.own, inner);
       var bg = cfg.style === 'tiles' ? ' style="--bg:' + tileBg(t.entry) + '"' : '';
       return '<button class="tile' + (t.unused ? ' unused' : '') + '" data-row="0" data-i="' + i + '" data-entry="' + esc(t.entry) + '"' + bg + '>' + inner + '<span class="label">' + esc(t.title) + '</span></button>';
     }).join('');
     $('row2').innerHTML = row2.map(function (t, i) {
       var pic = t.icon ? '<img src="' + esc(t.icon) + '" alt="">' : t.svg;
+      if (t.own) pic = D.ownIconImg(t.own, pic);
       return '<button class="r2" data-row="1" data-i="' + i + '">' + pic + '<span>' + esc(t.title) + '</span></button>';
     }).join('');
     focus.i = Math.min(focus.i, Math.max(0, (focus.row === 0 ? dock.length : row2.length) - 1));
     wallpaper();
     widgets();
     paintFocus();
-    if (cfg.style === 'tiles') dock.forEach(function (t) { if (t.icon && !cfg.tileColors[t.entry] && !autoBg[t.entry]) iconColour(t); });
+    if (cfg.style === 'tiles') dock.forEach(function (t) { if ((t.own || t.icon) && !cfg.tileColors[t.entry] && !autoBg[t.entry]) iconColour(t); });
   }
 
   /* a tile with no colour chosen takes its icon's: the average of its coloured pixels, made deep enough for white */
   var autoBg = {};
   function iconColour(t) {
-    var img = new Image();
+    var img = new Image(), src = t.own || t.icon;
+    /* the owner's icon gone: the tile shows the app's, so it takes that one's colour */
+    img.onerror = function () { if (t.own) { D.iconFailed(t.own); if (t.icon) iconColour({ entry: t.entry, icon: t.icon }); } };
     img.onload = function () {
       try {
         var c = document.createElement('canvas'); c.width = c.height = 24;
@@ -334,7 +338,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;outlin
         if (el && cfg.style === 'tiles') el.style.setProperty('--bg', autoBg[t.entry]);
       } catch (e) {}
     };
-    img.src = t.icon;
+    img.src = src;
   }
 
   /* ---- background: two layers, the new picture fades in over the old once it is decoded ---- */
@@ -565,8 +569,12 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;outlin
   /* ---- All apps: drawn once and kept laid out, hidden, until the apps or their order change ---- */
   var GAP = 26, TILE_W = 200 + GAP, ROW_H = 170 + GAP, INSET = 24;   /* .g and .grow's sizes; INSET matches #gridIn's padding */
   var appGrid = { key: '', items: [], rows: [], y: 0, viewH: 0, soon: null };
-  /* the owner's own picture for an app, as the dock shows it, else the app's */
-  function ownIcon(a) { return cfg.icons['app:' + a.id] || iconUrl(a); }
+  /* an app's picture as the dock shows it: the owner's own, falling back to the app's, else its initial */
+  function gridPic(a) {
+    var u = iconUrl(a), pic = u ? '<img src="' + esc(u) + '" alt="">' : '<b class="ph">' + esc(String(a.title || '?').charAt(0).toUpperCase()) + '</b>';
+    var own = D.ownIcon(cfg.icons, 'app:' + a.id);
+    return own ? D.ownIconImg(own, pic) : pic;
+  }
   function byTitle(a, b) { return String(a.title || a.id).toLowerCase().localeCompare(String(b.title || b.id).toLowerCase()); }
   /* [{ title, apps }]: the apps, then those Glasshouse's Home tab puts in More apps */
   function appSections() {
@@ -581,7 +589,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;outlin
     if (!cfg || !cat) return;
     var grid = $('grid'), inner = $('gridIn'), cols = Math.max(1, Math.floor((grid.clientWidth - 2 * INSET + GAP) / TILE_W));
     var secs = appSections();
-    var key = cols + JSON.stringify(secs.map(function (s) { return [s.title, s.apps.map(function (a) { return [a.id, a.title, ownIcon(a)]; })]; }));
+    var key = cols + JSON.stringify(secs.map(function (s) { return [s.title, s.apps.map(function (a) { return [a.id, a.title, D.ownIcon(cfg.icons, 'app:' + a.id)]; })]; }));
     if (key === appGrid.key) return;
     var html = '', items = [], rows = [];
     secs.forEach(function (s) {
@@ -589,7 +597,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;outlin
       for (var i = 0; i < s.apps.length; i += cols) {
         var row = { items: [], headed: i === 0 && !!s.title };
         html += '<div class="grow">' + s.apps.slice(i, i + cols).map(function (a) {
-          var n = items.length, u = ownIcon(a), pic = u ? '<img src="' + esc(u) + '" alt="">' : '<b class="ph">' + esc(String(a.title || '?').charAt(0).toUpperCase()) + '</b>';
+          var n = items.length, pic = gridPic(a);
           items.push({ app: a, row: rows.length, col: row.items.length }); row.items.push(n);
           return '<button class="g" data-g="' + n + '">' + pic + '<span>' + esc(a.title) + '</span></button>';
         }).join('') + '</div>';
