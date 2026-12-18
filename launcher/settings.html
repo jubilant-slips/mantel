@@ -270,9 +270,13 @@ input::placeholder{color:var(--w60)}
     if (k === 'dev') { x = byId(cat.inputs, id); return x ? x.title : id; }
     return { settings: 'Settings', allapps: 'All apps' }[id] || id;
   }
+  /* the entry's picture: the owner's own, falling back to what it shows without one if that does not load */
   function icon(e) {
+    var own = D.ownIcon(cfg.icons, e);
+    return own ? D.ownIconImg(own, plainIcon(e), 'ic') : plainIcon(e);
+  }
+  function plainIcon(e) {
     var k = kindOf(e), id = idOf(e);
-    if (cfg.icons[e]) return '<img class="ic" src="' + esc(cfg.icons[e]) + '" alt="">';
     if (k === 'app') {
       var a = byId(cat.apps, id), u = (a && a.icon) || '';
       if (u) return '<img class="ic" src="' + esc(u + (u.indexOf('?') >= 0 ? '&' : '?') + 'v=' + START) + '" alt="">';
@@ -330,7 +334,7 @@ input::placeholder{color:var(--w60)}
       var open = editing === e, c = cfg.tileColors[e] || '';
       h += '<div class="ent' + (open ? ' open' : '') + '">' + icon(e) +
         '<div class="main"><div class="title">' + esc(title(e)) + '</div><div class="desc">Place ' + (i + 1) + ' of ' + list.length +
-        (c ? ' · ' + esc(colorName(c)) : '') + (cfg.icons[e] ? ' · your own icon' : '') + '</div></div>' +
+        (c ? ' · ' + esc(colorName(c)) : '') + (cfg.icons[e] ? (D.iconBroken(cfg.icons[e]) ? ' · your own icon, which does not load' : ' · your own icon') : '') + '</div></div>' +
         '<div class="ctl"><button type="button" class="sq" data-move="' + i + '" data-d="-1"' + (i ? '' : ' disabled') + ' aria-label="Move left">&#8249;</button>' +
         '<button type="button" class="sq" data-move="' + i + '" data-d="1"' + (i < list.length - 1 ? '' : ' disabled') + ' aria-label="Move right">&#8250;</button>' +
         '<button type="button" data-edit="' + esc(e) + '"' + (open ? ' class="on"' : '') + '>Edit</button></div></div>';

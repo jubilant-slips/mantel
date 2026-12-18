@@ -236,9 +236,13 @@ html.peek,html.peek body{background:transparent}
     if (k === 'dev') { x = byId(cat.inputs, id); return x ? x.title : id; }
     return { settings: 'Settings', allapps: 'All apps' }[id] || id;
   }
+  /* the entry's picture: the owner's own, falling back to what it shows without one if that does not load */
   function icon(e) {
+    var own = D.ownIcon(cfg.icons, e);
+    return own ? D.ownIconImg(own, plainIcon(e), 'ic') : plainIcon(e);
+  }
+  function plainIcon(e) {
     var k = kindOf(e), id = idOf(e);
-    if (cfg.icons[e]) return '<img class="ic" src="' + esc(cfg.icons[e]) + '" alt="">';
     if (k === 'app') {
       var a = byId(cat.apps, id), u = (a && a.icon) || '';
       if (u) return '<img class="ic" src="' + esc(u + (u.indexOf('?') >= 0 ? '&' : '?') + 'v=' + START) + '" alt="">';
